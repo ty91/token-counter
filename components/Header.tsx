@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 function getPreferredTheme() {
   if (typeof window === "undefined") return false;
@@ -9,14 +9,13 @@ function getPreferredTheme() {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
-export default function Header() {
-  const [dark, setDark] = useState(false);
-  const [mounted, setMounted] = useState(false);
+function subscribeHydration() {
+  return () => {};
+}
 
-  useEffect(() => {
-    setMounted(true);
-    setDark(getPreferredTheme());
-  }, []);
+export default function Header() {
+  const mounted = useSyncExternalStore(subscribeHydration, () => true, () => false);
+  const [dark, setDark] = useState(getPreferredTheme);
 
   useEffect(() => {
     if (!mounted) return;
