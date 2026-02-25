@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { countTokens } from "../lib/api";
 import TokenMetrics from "./TokenMetrics";
 
-const MODELS = [
+const CLAUDE_MODELS = [
   { id: "claude-opus-4-6", label: "Claude Opus 4.6" },
   { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6" },
   { id: "claude-haiku-4-5", label: "Claude Haiku 4.5" },
@@ -12,22 +12,34 @@ const MODELS = [
   { id: "claude-opus-4-5", label: "Claude Opus 4.5" },
 ] as const;
 
-const OVERHEAD_TOKENS = 7;
+const GPT_MODELS = [
+  { id: "gpt-5.2", label: "GPT-5.2" },
+  { id: "gpt-5", label: "GPT-5" },
+  { id: "gpt-5-mini", label: "GPT-5 mini" },
+  { id: "gpt-5-nano", label: "GPT-5 nano" },
+] as const;
+
 const DEBOUNCE_MS = 500;
 
+type TokenComparison = {
+  claudeTokens: number;
+  gptTokens: number;
+  difference: number;
+};
+
 function TokenizerInput() {
-  const [model, setModel] = useState<string>(MODELS[0].id);
-  const [systemPrompt, setSystemPrompt] = useState("");
+  const [anthropicModel, setAnthropicModel] = useState<string>(CLAUDE_MODELS[0].id);
+  const [openaiModel, setOpenaiModel] = useState<string>(GPT_MODELS[0].id);
   const [userMessage, setUserMessage] = useState("");
-  const [tokens, setTokens] = useState<number | null>(null);
+  const [comparison, setComparison] = useState<TokenComparison | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchTokens = useCallback(
-    async (msg: string, sys: string, mdl: string) => {
-      if (!msg && !sys) {
-        setTokens(null);
+    async (msg: string, claudeModel: string, gptModel: string) => {
+      if (!msg) {
+        setComparison(null);
         setError(null);
         return;
       }
@@ -37,15 +49,19 @@ function TokenizerInput() {
 
       try {
         const result = await countTokens({
-          model: mdl,
-          ...(sys ? { system: sys } : {}),
+          anthropicModel: claudeModel,
+          openaiModel: gptModel,
           messages: [{ role: "user", content: msg || " " }],
         });
 
-        setTokens(Math.max(0, result.input_tokens - OVERHEAD_TOKENS));
+        setComparison({
+          claudeTokens: result.claude_input_tokens,
+          gptTokens: result.gpt_input_tokens,
+          difference: result.difference,
+        });
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to count tokens");
-        setTokens(null);
+        setComparison(null);
       } finally {
         setLoading(false);
       }
@@ -56,15 +72,15 @@ function TokenizerInput() {
   useEffect(() => {
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(
-      () => fetchTokens(userMessage, systemPrompt, model),
+      () => fetchTokens(userMessage, anthropicModel, openaiModel),
       DEBOUNCE_MS,
     );
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [userMessage, systemPrompt, model, fetchTokens]);
+  }, [userMessage, anthropicModel, openaiModel, fetchTokens]);
 
-  const characters = userMessage.length + systemPrompt.length;
+  const characters = userMessage.length;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
@@ -75,44 +91,52 @@ function TokenizerInput() {
           </div>
         )}
 
-        <div className="space-y-3">
-          <label htmlFor="model" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-            Model
-          </label>
-          <div className="relative">
-            <select
-              id="model"
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              className="w-full appearance-none rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 px-4 py-3.5 pr-10 text-sm outline-none focus:border-zinc-400 dark:focus:border-zinc-600 focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600 transition-all duration-200"
-            >
-              {MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-            <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-zinc-400">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-3">
+            <label htmlFor="anthropic-model" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+              Claude Model
+            </label>
+            <div className="relative">
+              <select
+                id="anthropic-model"
+                value={anthropicModel}
+                onChange={(e) => setAnthropicModel(e.target.value)}
+                className="w-full appearance-none rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 px-4 py-3.5 pr-10 text-sm outline-none focus:border-zinc-400 dark:focus:border-zinc-600 focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600 transition-all duration-200"
+              >
+                {CLAUDE_MODELS.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.label}
+                  </option>
+                ))}
+              </select>
+              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-zinc-400">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <label htmlFor="system" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-              System Prompt
+          <div className="space-y-3">
+            <label htmlFor="openai-model" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+              GPT Model
             </label>
-            <span className="text-xs text-zinc-400 dark:text-zinc-500 font-medium tracking-wide uppercase">Optional</span>
+            <div className="relative">
+              <select
+                id="openai-model"
+                value={openaiModel}
+                onChange={(e) => setOpenaiModel(e.target.value)}
+                className="w-full appearance-none rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 px-4 py-3.5 pr-10 text-sm outline-none focus:border-zinc-400 dark:focus:border-zinc-600 focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600 transition-all duration-200"
+              >
+                {GPT_MODELS.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.label}
+                  </option>
+                ))}
+              </select>
+              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-zinc-400">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+              </div>
+            </div>
           </div>
-          <textarea
-            id="system"
-            value={systemPrompt}
-            onChange={(e) => setSystemPrompt(e.target.value)}
-            placeholder="You are a helpful assistant..."
-            rows={3}
-            className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 py-3.5 text-sm font-mono leading-relaxed outline-none focus:border-zinc-400 dark:focus:border-zinc-600 focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600 transition-all duration-200 resize-y placeholder:text-zinc-400 dark:placeholder:text-zinc-600"
-          />
         </div>
 
         <div className="space-y-3">
@@ -132,12 +156,14 @@ function TokenizerInput() {
 
       <div className="lg:col-span-4 lg:sticky lg:top-28 space-y-6">
         <TokenMetrics
-          tokens={tokens}
+          claudeTokens={comparison?.claudeTokens ?? null}
+          gptTokens={comparison?.gptTokens ?? null}
+          difference={comparison?.difference ?? null}
           characters={characters}
           loading={loading}
         />
         <p className="text-xs text-zinc-400 dark:text-zinc-500 leading-relaxed text-center lg:text-left">
-          Token counts are estimated by the Anthropic API and update automatically after you pause typing.
+          Token counts are estimated by Anthropic and OpenAI APIs and update automatically after you pause typing.
         </p>
       </div>
     </div>

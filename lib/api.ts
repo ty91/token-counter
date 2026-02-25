@@ -1,11 +1,13 @@
 type CountTokensRequest = {
-  model: string;
-  system?: string;
+  anthropicModel: string;
+  openaiModel: string;
   messages: { role: "user"; content: string }[];
 };
 
 type CountTokensResponse = {
-  input_tokens: number;
+  claude_input_tokens: number;
+  gpt_input_tokens: number;
+  difference: number;
 };
 
 export async function countTokens(

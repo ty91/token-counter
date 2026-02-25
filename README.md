@@ -2,8 +2,8 @@
 
 A unified Next.js app that provides:
 
-- a frontend for counting Claude prompt tokens
-- a backend API route that calls Anthropic `messages.countTokens`
+- a frontend for comparing Claude and GPT prompt tokens
+- a backend API route that calls Anthropic `messages.countTokens` and OpenAI `responses/input_tokens`
 
 ## Setup
 
@@ -15,7 +15,7 @@ A unified Next.js app that provides:
    ```bash
    cp .env.example .env
    ```
-3. Set `ANTHROPIC_API_KEY` in `.env`.
+3. Set `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` in `.env`.
 
 ## Development
 
@@ -40,8 +40,8 @@ Request body:
 
 ```json
 {
-  "model": "claude-sonnet-4-6",
-  "system": "optional",
+  "anthropicModel": "claude-sonnet-4-6",
+  "openaiModel": "gpt-5.2",
   "messages": [{ "role": "user", "content": "Hello" }]
 }
 ```
@@ -50,6 +50,8 @@ Response body:
 
 ```json
 {
-  "input_tokens": 123
+  "claude_input_tokens": 123,
+  "gpt_input_tokens": 115,
+  "difference": 8
 }
 ```

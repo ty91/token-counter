@@ -8,7 +8,7 @@ export default function HomePage() {
           Token Counter
         </h2>
         <p className="text-zinc-500 dark:text-zinc-400 text-lg md:text-xl leading-relaxed">
-          Realtime token estimation for Claude models. Instantly test your prompts and inputs without leaving the workspace.
+          Compare Claude and GPT input tokens in realtime with the same user text.
         </p>
       </div>
       <div className="animate-fade-in animation-delay-150">
