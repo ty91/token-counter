@@ -163,7 +163,7 @@ function TokenizerInput() {
           loading={loading}
         />
         <p className="text-xs text-zinc-400 dark:text-zinc-500 leading-relaxed text-center lg:text-left">
-          Token counts are estimated by Anthropic and OpenAI APIs and update automatically after you pause typing.
+          Token counts are estimated by Anthropic and OpenAI APIs (Claude -7, GPT -6 wrapper corrections).
         </p>
       </div>
     </div>

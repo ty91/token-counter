@@ -55,3 +55,5 @@ Response body:
   "difference": 8
 }
 ```
+
+`claude_input_tokens` subtracts a fixed Claude message-wrapper overhead (`-7`), and `gpt_input_tokens` subtracts OpenAI responses wrapper overhead (`-6`).

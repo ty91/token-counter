@@ -13,10 +13,13 @@ type OpenAIInputTokenResponse = {
   error?: { message?: string } | string;
 };
 
+const ANTHROPIC_MESSAGE_OVERHEAD_TOKENS = 7;
+const OPENAI_INPUT_WRAPPER_OVERHEAD_TOKENS = 6;
+
 async function countOpenAIInputTokens(
   apiKey: string,
   model: string,
-  input: Array<{ role: "user"; content: string }>,
+  input: string,
 ) {
   const response = await fetch("https://api.openai.com/v1/responses/input_tokens", {
     method: "POST",
@@ -67,12 +70,9 @@ export async function POST(request: Request) {
     }
 
     const anthropicClient = new Anthropic({ apiKey: anthropicApiKey });
-    const openaiInput = messages.map((message) => ({
-      role: message.role,
-      content: message.content,
-    }));
+    const openaiInput = messages.map((message) => message.content).join("\n");
 
-    const [claudeResult, gptInputTokens] = await Promise.all([
+    const [claudeResult, gptRawInputTokens] = await Promise.all([
       anthropicClient.messages.countTokens({
         model: anthropicModel,
         messages,
@@ -80,11 +80,18 @@ export async function POST(request: Request) {
       countOpenAIInputTokens(openaiApiKey, openaiModel, openaiInput),
     ]);
 
-    const claudeInputTokens = claudeResult.input_tokens;
+    const claudeInputTokens = Math.max(
+      0,
+      claudeResult.input_tokens - ANTHROPIC_MESSAGE_OVERHEAD_TOKENS,
+    );
+    const gptTextTokens = Math.max(
+      0,
+      gptRawInputTokens - OPENAI_INPUT_WRAPPER_OVERHEAD_TOKENS,
+    );
     return Response.json({
       claude_input_tokens: claudeInputTokens,
-      gpt_input_tokens: gptInputTokens,
-      difference: claudeInputTokens - gptInputTokens,
+      gpt_input_tokens: gptTextTokens,
+      difference: claudeInputTokens - gptTextTokens,
     });
   } catch (error) {
     const message =
